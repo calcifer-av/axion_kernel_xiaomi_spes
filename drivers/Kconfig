@@ -233,4 +233,10 @@ source "drivers/gpu/msm/Kconfig"
 
 source "drivers/energy_model/Kconfig"
 source "drivers/kernelsu/Kconfig"
+
+# The fs/input manual hooks are guarded by this symbol; SukiSU Nova
+# (builtin) does not declare it, so enable them whenever KSU is built in.
+config KSU_MANUAL_HOOK
+	def_bool y
+	depends on KSU = y
 endmenu
