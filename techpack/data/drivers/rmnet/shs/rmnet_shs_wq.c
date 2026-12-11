@@ -1421,7 +1421,11 @@ void rmnet_shs_wq_debug_print_flows(void)
 		       cpu_node->qhead_diff, cpu_node->qhead_total,
 		       cpu_node->qhead_start,
 		       cpu_node->qhead, cpu_node->last_qhead,
+#ifdef CONFIG_SCHED_WALT
 		       cpu_isolated(cpu_num));
+#else
+		       0);
+#endif
 
 		list_for_each_entry(hnode,
 				    &rmnet_shs_wq_hstat_tbl,
