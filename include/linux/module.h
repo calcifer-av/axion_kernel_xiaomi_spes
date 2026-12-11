@@ -202,6 +202,14 @@ extern void cleanup_module(void);
 #define MODULE_LICENSE(_license) MODULE_INFO(license, _license)
 
 /*
+ * Symbol namespaces arrived in 5.4. Out-of-tree code such as SukiSU Nova
+ * calls MODULE_IMPORT_NS() unconditionally; there is nothing to import here.
+ */
+#ifndef MODULE_IMPORT_NS
+#define MODULE_IMPORT_NS(ns)
+#endif
+
+/*
  * Author(s), use "Name <email>" or just "Name", for multiple
  * authors use multiple MODULE_AUTHOR() statements/lines.
  */
