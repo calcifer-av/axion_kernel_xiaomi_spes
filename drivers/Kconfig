@@ -238,5 +238,5 @@ source "drivers/kernelsu/Kconfig"
 # (builtin) does not declare it, so enable them whenever KSU is built in.
 config KSU_MANUAL_HOOK
 	def_bool y
-	depends on KSU = y
+	depends on KSU = y && !KSU_SUSFS
 endmenu

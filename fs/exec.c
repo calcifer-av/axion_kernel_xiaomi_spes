@@ -1729,6 +1729,17 @@ __attribute__((hot))
 extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr,
 				void *argv, void *envp, int *flags);
 #endif
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+extern int ksu_install_su_fd(void);
+extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr,
+			       void *argv, void *envp, int *flags);
+extern bool ksu_su_compat_enabled __read_mostly;
+extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
+extern bool __ksu_is_allow_uid_for_current(uid_t uid);
+extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
+				       void *argv, void *envp, int *flags);
+#endif
 
 /*
  * sys_execve() executes a new program.
@@ -1742,6 +1753,9 @@ static int __do_execve_file(int fd, struct filename *filename,
 	struct linux_binprm bprm;
 	struct files_struct *displaced;
 	int retval;
+#ifdef CONFIG_KSU_SUSFS
+	bool ksu_su_exec = false;
+#endif
 
 #ifdef CONFIG_KSU_MANUAL_HOOK
 	if (!file)
@@ -1750,6 +1764,20 @@ static int __do_execve_file(int fd, struct filename *filename,
 
 	if (IS_ERR(filename))
 		return PTR_ERR(filename);
+
+#ifdef CONFIG_KSU_SUSFS
+	if (!file) {
+		if (likely(susfs_is_current_proc_umounted()) || !ksu_su_compat_enabled)
+			goto ksu_orig_flow;
+		if (!static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted)) {
+			if (unlikely(__ksu_is_allow_uid_for_current(current_uid().val)))
+				ksu_su_exec = !ksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);
+			goto ksu_orig_flow;
+		}
+		ksu_su_exec = !ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+	}
+ksu_orig_flow:
+#endif
 
 	/*
 	 * We move the actual failure in case of RLIMIT_NPROC excess from
@@ -1863,6 +1891,12 @@ static int __do_execve_file(int fd, struct filename *filename,
 	retval = exec_binprm(&bprm);
 	if (retval < 0)
 		goto out;
+
+#ifdef CONFIG_KSU_SUSFS
+	/* Install the su-session fd after exec closes CLOEXEC descriptors. */
+	if (ksu_su_exec)
+		ksu_install_su_fd();
+#endif
 
 	/* execve succeeded */
 	current->fs->in_exec = 0;
